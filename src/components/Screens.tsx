@@ -466,8 +466,6 @@ export function InsightsScreen({ aiPanel }: { aiPanel: React.ReactNode }) {
         </button>
       </div>
 
-      {aiPanel}
-
       <section className="card">
         <div className="card-head">
           <h3>6 derniers mois</h3>
@@ -557,6 +555,8 @@ export function InsightsScreen({ aiPanel }: { aiPanel: React.ReactNode }) {
           ))}
         </section>
       )}
+
+      {aiPanel}
     </div>
   );
 }
