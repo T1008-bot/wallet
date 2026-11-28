@@ -8,7 +8,7 @@ import { SpaceEditor } from "./Editors";
 import { Icon } from "./ui";
 import { PALETTE } from "../categories";
 
-const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "CAD", "XOF", "XAF", "MAD", "DZD", "TND"];
+const CURRENCIES = ["MRU", "EUR", "USD", "GBP", "CHF", "CAD", "XOF", "XAF", "MAD", "DZD", "TND"];
 
 export function SettingsScreen() {
   const { settings, spaces, categories, toast } = useApp();
@@ -33,7 +33,9 @@ export function SettingsScreen() {
           <span>Devise principale</span>
           <select value={settings.currency} onChange={(e) => updateSettings({ currency: e.target.value })}>
             {CURRENCIES.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {c === "MRU" ? "MRU — Ouguiya (Mauritanie)" : c}
+              </option>
             ))}
           </select>
         </label>
