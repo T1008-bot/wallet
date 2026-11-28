@@ -31,12 +31,20 @@ Application personnelle (PWA, installable sur téléphone) pour suivre ses dépe
 
 ## Partage avec la famille
 
-Chacun ouvre la même adresse et installe l'app : **chaque appareil a ses propres données**, rien n'est partagé. Pour l'IA, chacun saisit **sa propre clé API** dans Réglages (stockée uniquement sur son appareil, jamais exportée).
+Chacun ouvre la même adresse et installe l'app : **chaque appareil a ses propres données**, rien n'est partagé. Pour l'IA, chacun choisit son fournisseur et saisit **sa propre clé API** dans Réglages (stockée uniquement sur son appareil, jamais exportée).
 
-## Clé API (lecture photo/vocal, conseiller)
+## Fournisseurs d'IA (lecture photo/vocal, conseiller)
 
-1. Créer une clé sur https://console.anthropic.com → *API Keys*.
-2. Réglages → Intelligence → coller la clé. Choix du modèle : Opus 5.5 (le plus précis, défaut), Sonnet 5.5 ou Haiku 5.5 (plus économiques).
+Réglages → Intelligence artificielle → choisir le fournisseur, coller la clé, puis « Tester la connexion » (affiche les modèles disponibles et en choisit un adapté). On peut enregistrer une clé par fournisseur et changer à tout moment.
+
+| Fournisseur | Où créer la clé | Modèle par défaut |
+|---|---|---|
+| **OpenAI** (ChatGPT) | platform.openai.com/api-keys | `gpt-5-mini` |
+| **Google Gemini** | aistudio.google.com/apikey | `gemini-2.5-flash` |
+| **Anthropic** (Claude) | console.anthropic.com | `claude-opus-5-5` |
+| **Microsoft** (Azure OpenAI) | ai.azure.com — adresse de la ressource + clé + nom du déploiement | — |
+
+Copilot grand public n'a pas d'accès API : chez Microsoft, la voie officielle est un déploiement Azure OpenAI / Azure AI Foundry.
 
 Sans clé, l'app reste pleinement utilisable (saisie express, manuelle, analyses, planning).
 
@@ -52,11 +60,12 @@ Le dossier `dist/` est un site statique : il peut être publié tel quel sur Ver
 
 ## Technique
 
-React + TypeScript + Vite, Dexie (IndexedDB), vite-plugin-pwa, SDK Anthropic (sorties structurées validées par Zod), dictée via Web Speech API (fr-FR).
+React + TypeScript + Vite, Dexie (IndexedDB), vite-plugin-pwa, dictée via Web Speech API (fr-FR). IA : réponses JSON structurées décrites par un schéma Zod, envoyées à OpenAI / Azure (chat completions, `json_schema` strict), Gemini (`responseJsonSchema`) ou Anthropic (SDK officiel), puis revalidées localement.
 
 | Fichier | Rôle |
 |---|---|
-| `src/ai.ts` | Lecture image + vocal, conseiller (Claude) |
+| `src/ai.ts` | Lecture image + vocal, conseiller |
+| `src/providers.ts` | Connecteurs OpenAI, Gemini, Anthropic, Azure ; liste des modèles |
 | `src/smart.ts` | Saisie express, catégorisation locale, détection des récurrences |
 | `src/planning.ts` | Priorités, échéances, rappels, export .ics |
 | `src/db.ts` | Base locale, sauvegarde/restauration |

@@ -28,7 +28,9 @@ export const uid = () =>
 
 export const DEFAULT_SETTINGS: Settings = {
   id: "settings",
-  model: "claude-opus-5-5",
+  provider: "openai",
+  keys: {},
+  models: {},
   currency: "EUR",
   notifications: false,
   learned: {},
@@ -57,9 +59,22 @@ export async function ensureSeed() {
   });
 }
 
-export async function getSettings(): Promise<Settings> {
-  return (await db.settings.get("settings")) ?? DEFAULT_SETTINGS;
+/** Complète les réglages enregistrés par une version précédente de l'app. */
+function migrate(s: Settings): Settings {
+  const keys = { ...(s.keys ?? {}) };
+  const models = { ...(s.models ?? {}) };
+  if (s.apiKey && !keys.anthropic) keys.anthropic = s.apiKey;
+  if (s.model && !models.anthropic) models.anthropic = s.model;
+  const provider = s.provider ?? (s.apiKey ? "anthropic" : "openai");
+  return { ...DEFAULT_SETTINGS, ...s, provider, keys, models, apiKey: undefined, model: undefined };
 }
+
+export async function getSettings(): Promise<Settings> {
+  const s = await db.settings.get("settings");
+  return s ? migrate(s) : DEFAULT_SETTINGS;
+}
+
+export const normalizeSettings = migrate;
 
 export async function updateSettings(patch: Partial<Settings>) {
   const s = await getSettings();
@@ -96,7 +111,7 @@ export async function exportAll() {
     categories: await db.categories.toArray(),
     transactions: await db.transactions.toArray(),
     bills: await db.bills.toArray(),
-    settings: { ...(await getSettings()), apiKey: undefined },
+    settings: { ...(await getSettings()), keys: {}, apiKey: undefined },
   };
 }
 
@@ -109,6 +124,6 @@ export async function importAll(data: Awaited<ReturnType<typeof exportAll>>) {
     await db.categories.bulkPut(data.categories);
     await db.transactions.bulkPut(data.transactions);
     await db.bills.bulkPut(data.bills);
-    await db.settings.put({ ...data.settings, apiKey: current.apiKey, id: "settings" });
+    await db.settings.put({ ...migrate({ ...current, ...data.settings }), keys: current.keys, azureEndpoint: current.azureEndpoint, id: "settings" });
   });
 }

@@ -1,29 +1,8 @@
-// Intelligence Claude : lecture de captures/photos + vocal, et analyse des dépenses.
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+// Intelligence : lecture de captures/photos + vocal, et analyse des dépenses — quel que soit le fournisseur choisi.
 import { z } from "zod";
 import { todayISO } from "./format";
+import { AiError, providerInfo, structured } from "./providers";
 import type { Category, Settings, Space } from "./types";
-
-export const MODELS = [
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5 — le plus précis" },
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — rapide, moins cher" },
-  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5 — très économique" },
-];
-
-function client(settings: Settings) {
-  if (!settings.apiKey) throw new Error("NO_KEY");
-  // Clé personnelle stockée uniquement sur cet appareil ; appel direct navigateur → API Anthropic.
-  return new Anthropic({ apiKey: settings.apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
-}
-
-/** Paramètres communs : bascule automatique vers un autre modèle si une requête est déclinée. */
-function common(settings: Settings) {
-  const fallback = settings.model.startsWith("claude-haiku")
-    ? {}
-    : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const };
-  return { model: settings.model, ...fallback };
-}
 
 const Entry = z.object({
   type: z.enum(["transaction", "upcoming"]).describe(
@@ -84,40 +63,28 @@ export async function extractFromInputs(opts: {
     categories: categories.map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
   };
 
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [
-    ...images.map(
-      (img): Anthropic.Beta.BetaContentBlockParam => ({
-        type: "image",
-        source: { type: "base64", media_type: img.mediaType, data: img.data },
-      }),
-    ),
-    {
-      type: "text",
-      text: `Contexte : ${JSON.stringify(context)}\n\nExplication de l'utilisateur : ${voice.trim() || "(aucune — déduis tout de l'image)"}`,
-    },
-  ];
-
-  const res = await client(settings).beta.messages.parse({
-    ...common(settings),
-    max_tokens: 8000,
+  const out = await structured(settings, {
     system: SYSTEM_EXTRACT,
-    output_config: { effort: "low", format: betaZodOutputFormat(Extraction) },
-    messages: [{ role: "user", content }],
+    text: `Contexte : ${JSON.stringify(context)}\n\nExplication de l'utilisateur : ${voice.trim() || "(aucune — déduis tout de l'image)"}`,
+    images,
+    schema: Extraction,
+    name: "operations",
+    effort: "low",
   });
-
-  if (res.stop_reason === "refusal") throw new Error("La demande n'a pas pu être traitée. Essaie une saisie manuelle.");
-  if (!res.parsed_output) throw new Error("Réponse illisible, réessaie.");
 
   const catIds = new Set(categories.map((c) => c.id));
   const spaceIds = new Set(spaces.map((s) => s.id));
-  res.parsed_output.entries = res.parsed_output.entries.map((e) => ({
+  out.entries = out.entries.map((e) => ({
     ...e,
     amount: Math.abs(e.amount),
+    currency: (e.currency || settings.currency).toUpperCase().slice(0, 3),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : todayISO(),
     categoryId: catIds.has(e.categoryId) ? e.categoryId : e.kind === "income" ? "income_other" : "other",
     spaceId: spaceIds.has(e.spaceId) ? e.spaceId : activeSpaceId,
     importance: Math.min(3, Math.max(1, Math.round(e.importance))) as 1 | 2 | 3,
+    confidence: Math.min(1, Math.max(0, e.confidence)),
   }));
-  return res.parsed_output;
+  return out;
 }
 
 const Insights = z.object({
@@ -137,26 +104,36 @@ const Insights = z.object({
 export type InsightsResult = z.infer<typeof Insights>;
 
 export async function analyzeSpending(settings: Settings, summary: unknown): Promise<InsightsResult> {
-  const res = await client(settings).beta.messages.parse({
-    ...common(settings),
-    max_tokens: 8000,
+  return structured(settings, {
     system: `Tu es un conseiller budgétaire bienveillant, précis et concis, qui écrit en français.
 On te donne un résumé chiffré des dépenses d'un espace (mois courant vs précédents, catégories, échéances à venir, revenus).
 Produis 3 à 6 constats utiles : évolutions marquantes, catégories qui dérapent, dépenses récurrentes à surveiller, marge restante, risque de découvert vs échéances, une piste d'économie réaliste.
 Classe aussi les échéances à venir par priorité (pénalités, caractère vital, date, montant vs trésorerie).
 Pas de morale, pas de généralités : appuie-toi sur les chiffres fournis.`,
-    output_config: { effort: "medium", format: betaZodOutputFormat(Insights) },
-    messages: [{ role: "user", content: JSON.stringify(summary) }],
+    text: JSON.stringify(summary),
+    schema: Insights,
+    name: "analyse",
+    effort: "medium",
   });
-  if (res.stop_reason === "refusal" || !res.parsed_output) throw new Error("Analyse indisponible pour le moment.");
-  return res.parsed_output;
 }
 
-export function friendlyError(e: unknown): string {
-  if (e instanceof Error && e.message === "NO_KEY") return "Ajoute ta clé API Claude dans Réglages pour activer la lecture intelligente.";
-  if (e instanceof Anthropic.AuthenticationError) return "Clé API invalide. Vérifie-la dans Réglages.";
-  if (e instanceof Anthropic.RateLimitError) return "Trop de requêtes, réessaie dans un instant.";
-  if (e instanceof Anthropic.APIConnectionError) return "Pas de connexion. Tu peux saisir manuellement, c'est enregistré hors-ligne.";
-  if (e instanceof Anthropic.APIError) return `Erreur du service IA (${e.status ?? "?"}).`;
+export function friendlyError(e: unknown, s?: Settings): string {
+  const who = s ? providerInfo(s.provider).short : "le fournisseur";
+  if (e instanceof AiError) {
+    switch (e.kind) {
+      case "no_key":
+        return "Configure un fournisseur d'IA (clé API) dans Réglages pour activer la lecture intelligente.";
+      case "auth":
+        return `Clé refusée par ${who}. Vérifie-la dans Réglages.`;
+      case "rate":
+        return `${who} limite les requêtes (quota ou crédit épuisé). Réessaie plus tard.`;
+      case "network":
+        return "Pas de connexion. Tu peux saisir manuellement, c'est enregistré hors-ligne.";
+      case "model":
+        return `Modèle indisponible chez ${who}. Choisis-en un autre dans Réglages.`;
+      default:
+        return e.message;
+    }
+  }
   return e instanceof Error ? e.message : "Erreur inattendue.";
 }

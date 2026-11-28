@@ -67,10 +67,22 @@ export interface Bill {
   createdAt: number;
 }
 
+export type ProviderId = "openai" | "anthropic" | "gemini" | "azure";
+
 export interface Settings {
   id: "settings";
+  /** fournisseur d'IA actif */
+  provider: ProviderId;
+  /** une clé par fournisseur, gardée uniquement sur l'appareil */
+  keys: Partial<Record<ProviderId, string>>;
+  /** modèle choisi par fournisseur (pour Azure : nom du déploiement) */
+  models: Partial<Record<ProviderId, string>>;
+  /** Microsoft Azure OpenAI : https://<ressource>.openai.azure.com */
+  azureEndpoint?: string;
+  /** @deprecated ancienne clé Anthropic unique (migrée vers keys.anthropic) */
   apiKey?: string;
-  model: string;
+  /** @deprecated ancien modèle Anthropic (migré vers models.anthropic) */
+  model?: string;
   currency: string;
   userName?: string;
   notifications: boolean;

@@ -4,6 +4,7 @@ import { db, learnCategory, uid } from "../db";
 import { cls, money, todayISO } from "../format";
 import { prepareImage, speechSupported, useDictation } from "../media";
 import { nextDue } from "../planning";
+import { aiReady } from "../providers";
 import { guessCategory, guessSpace, parseQuick } from "../smart";
 import { ALL, useApp } from "../store";
 import type { Recurrence } from "../types";
@@ -113,7 +114,7 @@ export function QuickAdd({ open, onClose, prefill }: { open: boolean; onClose: (
       await saveDrafts([d]);
       return;
     }
-    if (!hasImages && !settings.apiKey) {
+    if (!hasImages && !aiReady(settings)) {
       setDrafts([localDraft()]);
       setStep("review");
       return;
@@ -136,7 +137,7 @@ export function QuickAdd({ open, onClose, prefill }: { open: boolean; onClose: (
       setQuestion(res.question);
       setStep("review");
     } catch (e) {
-      setError(friendlyError(e));
+      setError(friendlyError(e, settings));
       setDrafts([localDraft()]);
       setStep("review");
     }
@@ -232,7 +233,7 @@ export function QuickAdd({ open, onClose, prefill }: { open: boolean; onClose: (
               <>
                 <Icon name="check" size={20} /> Enregistrer {money(quick.amount!, quick.currency ?? settings.currency)}
               </>
-            ) : images.length || settings.apiKey ? (
+            ) : images.length || aiReady(settings) ? (
               <>
                 <Icon name="sparkles" size={20} /> Analyser et enregistrer
               </>
@@ -311,9 +312,9 @@ export function QuickAdd({ open, onClose, prefill }: { open: boolean; onClose: (
           </div>
           {dictation.error && <p className="hint warn">{dictation.error}</p>}
           {!speechSupported && <p className="hint">Astuce : utilise le micro de ton clavier pour dicter.</p>}
-          {images.length > 0 && !settings.apiKey && (
+          {images.length > 0 && !aiReady(settings) && (
             <p className="hint warn">
-              La lecture automatique des photos demande une clé API (Réglages). Sans clé, tu complètes à la main.
+              La lecture automatique des photos demande un fournisseur d'IA configuré (Réglages). Sans clé, tu complètes à la main.
             </p>
           )}
           {error && <p className="hint warn">{error}</p>}

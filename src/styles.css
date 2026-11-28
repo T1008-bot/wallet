@@ -1280,3 +1280,49 @@ h3 {
   box-shadow: var(--shadow);
   animation: up 0.25s ease;
 }
+
+/* ---------- Fournisseurs IA ---------- */
+.provider-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.provider {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1.5px solid transparent;
+  font-size: 13.5px;
+  min-width: 0;
+}
+.provider.on {
+  background: var(--surface);
+  border-color: var(--ink);
+}
+.provider small {
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+.provider .dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.hint.ok {
+  color: var(--good);
+  background: var(--good-soft);
+  padding: 9px 12px;
+  border-radius: 12px;
+}
+.card a {
+  color: var(--accent);
+}

@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
-import { MODELS } from "../ai";
 import { db, exportAll, importAll, uid, updateSettings } from "../db";
 import { download, requestNotifications } from "../planning";
 import { useApp } from "../store";
 import type { Category, Space } from "../types";
+import { AiSettings } from "./AiSettings";
 import { SpaceEditor } from "./Editors";
 import { Icon } from "./ui";
 import { PALETTE } from "../categories";
@@ -12,7 +12,6 @@ const CURRENCIES = ["EUR", "USD", "GBP", "CHF", "CAD", "XOF", "XAF", "MAD", "DZD
 
 export function SettingsScreen() {
   const { settings, spaces, categories, toast } = useApp();
-  const [key, setKey] = useState(settings.apiKey ?? "");
   const [editSpace, setEditSpace] = useState<Space | undefined>();
   const [spaceOpen, setSpaceOpen] = useState(false);
   const [newCat, setNewCat] = useState({ name: "", emoji: "🏷️" });
@@ -40,41 +39,7 @@ export function SettingsScreen() {
         </label>
       </section>
 
-      <section className="card">
-        <h3>
-          <Icon name="sparkles" size={18} /> Intelligence (Claude)
-        </h3>
-        <p className="muted small">
-          Lecture des photos et captures, compréhension du vocal, conseils. Chaque personne utilise <b>sa propre clé</b>, gardée
-          uniquement sur cet appareil. Clé à créer sur console.anthropic.com → API Keys.
-        </p>
-        <label className="field">
-          <span>Clé API</span>
-          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" autoComplete="off" />
-        </label>
-        <label className="field">
-          <span>Modèle</span>
-          <select value={settings.model} onChange={(e) => updateSettings({ model: e.target.value })}>
-            {MODELS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="row gap">
-          <button
-            className="btn primary small"
-            onClick={async () => {
-              await updateSettings({ apiKey: key.trim() || undefined });
-              toast(key.trim() ? "✓ Clé enregistrée" : "Clé retirée");
-            }}
-          >
-            Enregistrer
-          </button>
-          {settings.apiKey && <span className="pill good">Active</span>}
-        </div>
-      </section>
+      <AiSettings />
 
       <section className="card">
         <div className="card-head">
@@ -173,7 +138,7 @@ export function SettingsScreen() {
         <h3>Mes données</h3>
         <p className="muted small">
           Tout est stocké sur cet appareil, rien sur un serveur. Pense à exporter une sauvegarde de temps en temps (ou pour changer de
-          téléphone). La clé API n'est jamais incluse dans l'export.
+          téléphone). Les clés API ne sont jamais incluses dans l'export.
         </p>
         <div className="row gap wrap">
           <button

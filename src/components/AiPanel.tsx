@@ -3,6 +3,7 @@ import { analyzeSpending, friendlyError, type InsightsResult } from "../ai";
 import { daysBetween, monthKey, shiftMonth, todayISO, cls } from "../format";
 import { ALL, byCategory, inSpace, totals, useApp } from "../store";
 import { Icon } from "./ui";
+import { aiReady } from "../providers";
 
 export function AiPanel() {
   const { transactions, bills, settings, spaceId, spaceById, catById, go } = useApp();
@@ -54,7 +55,7 @@ export function AiPanel() {
       };
       setRes(await analyzeSpending(settings, summary));
     } catch (e) {
-      setErr(friendlyError(e));
+      setErr(friendlyError(e, settings));
     } finally {
       setLoading(false);
     }
@@ -77,13 +78,13 @@ export function AiPanel() {
       {!res && !loading && (
         <>
           <p className="muted">Une lecture de tes chiffres : tendances, dérapages, échéances à prioriser et pistes d'économie.</p>
-          {settings.apiKey ? (
+          {aiReady(settings) ? (
             <button className="btn primary small" onClick={run}>
               <Icon name="sparkles" size={16} /> Analyser mes dépenses
             </button>
           ) : (
             <button className="btn soft small" onClick={() => go("settings")}>
-              Ajouter une clé API
+              Configurer l'IA
             </button>
           )}
         </>

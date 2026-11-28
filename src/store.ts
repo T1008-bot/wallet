@@ -1,6 +1,6 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { createContext, useContext } from "react";
-import { db, DEFAULT_SETTINGS } from "./db";
+import { createContext, useContext, useMemo } from "react";
+import { db, DEFAULT_SETTINGS, normalizeSettings } from "./db";
 import type { Bill, Category, Settings, Space, Transaction } from "./types";
 
 export const ALL = "__all__";
@@ -14,7 +14,8 @@ export function useData() {
     [] as Transaction[],
   );
   const bills = useLiveQuery(() => db.bills.orderBy("dueDate").toArray(), [], [] as Bill[]);
-  const settings = useLiveQuery(() => db.settings.get("settings"), [], DEFAULT_SETTINGS) ?? DEFAULT_SETTINGS;
+  const raw = useLiveQuery(() => db.settings.get("settings"), [], DEFAULT_SETTINGS);
+  const settings = useMemo(() => normalizeSettings(raw ?? DEFAULT_SETTINGS), [raw]);
   return { spaces, categories, transactions, bills, settings };
 }
 
