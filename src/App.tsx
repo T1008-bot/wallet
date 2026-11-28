@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AiPanel } from "./components/AiPanel";
 import { BillEditor, SpaceEditor, TxEditor } from "./components/Editors";
+import { IncomeSheet, SalarySheet } from "./components/Income";
 import { PullToRefresh } from "./components/PullToRefresh";
 import { QuickAdd } from "./components/QuickAdd";
 import { Home, InsightsScreen, PlanningScreen, TransactionsScreen } from "./components/Screens";
@@ -25,6 +26,8 @@ export default function App() {
   const [tx, setTx] = useState<Transaction | null>(null);
   const [bill, setBill] = useState<{ open: boolean; bill?: Bill }>({ open: false });
   const [newSpace, setNewSpace] = useState(false);
+  const [incomeOpen, setIncomeOpen] = useState(false);
+  const [salaryOpen, setSalaryOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimer = useRef<number>(0);
 
@@ -42,6 +45,11 @@ export default function App() {
     clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToastMsg(null), 2800);
   }, []);
+
+  // chaque onglet s'ouvre en haut de page
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
 
   // espace supprimé → retour au perso
   useEffect(() => {
@@ -80,6 +88,8 @@ export default function App() {
       openQuickAdd: (prefill?: string) => setQa({ open: true, prefill }),
       editTx: setTx,
       editBill: (b?: Bill) => setBill({ open: true, bill: b }),
+      openIncome: () => setIncomeOpen(true),
+      openSalary: () => setSalaryOpen(true),
       toast,
       go: setTab,
     }),
@@ -142,6 +152,16 @@ export default function App() {
         {tx && <TxEditor key={tx.id} tx={tx} onClose={() => setTx(null)} />}
         {bill.open && <BillEditor open bill={bill.bill} onClose={() => setBill({ open: false })} />}
         {newSpace && <SpaceEditor open onClose={() => setNewSpace(false)} />}
+        {incomeOpen && (
+          <IncomeSheet
+            onClose={() => setIncomeOpen(false)}
+            onSalary={() => {
+              setIncomeOpen(false);
+              setSalaryOpen(true);
+            }}
+          />
+        )}
+        {salaryOpen && <SalarySheet onClose={() => setSalaryOpen(false)} />}
         {toastMsg && <div className="toast">{toastMsg}</div>}
       </div>
     </Ctx.Provider>

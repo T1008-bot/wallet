@@ -77,8 +77,11 @@ export async function getSettings(): Promise<Settings> {
 export const normalizeSettings = migrate;
 
 export async function updateSettings(patch: Partial<Settings>) {
-  const s = await getSettings();
-  await db.settings.put({ ...s, ...patch, id: "settings" });
+  // lecture + écriture dans une même transaction : deux réglages modifiés coup sur coup ne s'écrasent pas
+  await db.transaction("rw", db.settings, async () => {
+    const s = await getSettings();
+    await db.settings.put({ ...s, ...patch, id: "settings" });
+  });
 }
 
 /** Normalise un libellé pour la mémoire de catégorisation */
@@ -98,8 +101,10 @@ export const labelKey = (s: string) =>
 export async function learnCategory(label: string, categoryId: string) {
   const key = labelKey(label);
   if (!key) return;
-  const s = await getSettings();
-  await updateSettings({ learned: { ...s.learned, [key]: categoryId } });
+  await db.transaction("rw", db.settings, async () => {
+    const s = await getSettings();
+    await db.settings.put({ ...s, learned: { ...s.learned, [key]: categoryId }, id: "settings" });
+  });
 }
 
 export async function exportAll() {

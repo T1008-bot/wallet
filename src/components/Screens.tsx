@@ -7,6 +7,7 @@ import type { Transaction } from "../types";
 import { Bars, Donut, Progress } from "./charts";
 import { CatBadge, Empty, Icon, Segmented } from "./ui";
 import { db, uid } from "../db";
+import { salaryDue } from "./Income";
 
 export function TxRow({ t }: { t: Transaction }) {
   const { catById, spaceById, editTx, spaceId } = useApp();
@@ -41,7 +42,8 @@ function useScoped() {
 
 /* ---------------- ACCUEIL ---------------- */
 export function Home() {
-  const { txs, scopedBills, settings, spaceId, spaceById, catById, openQuickAdd, go, editBill } = useScoped();
+  const { txs, scopedBills, settings, spaceId, spaceById, catById, openQuickAdd, go, editBill, transactions, openSalary } = useScoped();
+  const salary = salaryDue(settings, transactions);
   const cur = settings.currency;
   const today = todayISO();
   const mk = monthKey(today);
@@ -72,6 +74,7 @@ export function Home() {
     return (
       <div className="screen">
         <p className="greet">{hour < 18 ? "Bonjour" : "Bonsoir"}{name} 👋</p>
+        {salary && <SalaryCard onOpen={openSalary} />}
         <Empty
           emoji="📸"
           title="Ta première dépense en 3 secondes"
@@ -94,6 +97,8 @@ export function Home() {
   return (
     <div className="screen">
       <p className="greet">{hour < 18 ? "Bonjour" : "Bonsoir"}{name} 👋</p>
+
+      {salary && <SalaryCard onOpen={openSalary} />}
 
       <section className="hero">
         <div className="hero-top">
@@ -192,6 +197,23 @@ export function Home() {
   );
 }
 
+function SalaryCard({ onOpen }: { onOpen: () => void }) {
+  const { settings } = useApp();
+  const cfg = settings.salary!;
+  return (
+    <button className="salary-card" onClick={onOpen}>
+      <span className="salary-emoji">💼</span>
+      <span className="grow">
+        <b>Salaire reçu ?</b>
+        <small>
+          {money(cfg.amount, cfg.currency)} attendu le {cfg.payDay} · retenue, congé ou bonus à préciser
+        </small>
+      </span>
+      <span className="btn primary small">Confirmer</span>
+    </button>
+  );
+}
+
 function BillRow({ bill, score, onOpen }: { bill: import("../types").Bill; score: number; onOpen: () => void }) {
   const { catById, toast } = useApp();
   const lvl = priorityLevel(score);
@@ -229,7 +251,7 @@ function BillRow({ bill, score, onOpen }: { bill: import("../types").Bill; score
 
 /* ---------------- OPÉRATIONS ---------------- */
 export function TransactionsScreen() {
-  const { txs, settings, catById } = useScoped();
+  const { txs, settings, catById, openIncome } = useScoped();
   const [mk, setMk] = useState(monthKey(todayISO()));
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<"all" | "expense" | "income">("all");
@@ -258,9 +280,14 @@ export function TransactionsScreen() {
           <Icon name="chevR" />
         </button>
       </div>
-      <div className="search">
+      <div className="row gap">
+        <div className="search grow">
         <Icon name="search" size={18} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher (libellé, catégorie, montant)" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" />
+        </div>
+        <button className="btn soft small income-btn" onClick={openIncome}>
+          <Icon name="plus" size={16} /> Recette
+        </button>
       </div>
       <Segmented
         value={kind}
