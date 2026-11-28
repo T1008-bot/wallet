@@ -4,6 +4,7 @@ import { download, requestNotifications } from "../planning";
 import { useApp } from "../store";
 import type { Category, Space } from "../types";
 import { AiSettings } from "./AiSettings";
+import { openConfigFromText } from "./ConfigLink";
 import { SalarySettings } from "./Income";
 import { SpaceEditor } from "./Editors";
 import { Icon } from "./ui";
@@ -17,6 +18,7 @@ export function SettingsScreen() {
   const [spaceOpen, setSpaceOpen] = useState(false);
   const [newCat, setNewCat] = useState({ name: "", emoji: "🏷️" });
   const fileRef = useRef<HTMLInputElement>(null);
+  const [cfgLink, setCfgLink] = useState("");
 
   return (
     <div className="screen">
@@ -178,6 +180,23 @@ export function SettingsScreen() {
           }}
         />
       </section>
+      <section className="card">
+        <h3>Lien de configuration</h3>
+        <p className="muted small">Colle ici un lien de configuration reçu (salaire, congé prévu…). Rien n'est appliqué sans ta confirmation.</p>
+        <div className="row gap">
+          <input className="grow" value={cfgLink} onChange={(e) => setCfgLink(e.target.value)} placeholder="https://…#config=…" />
+          <button
+            className="btn soft small"
+            onClick={() => {
+              if (!openConfigFromText(cfgLink)) toast("Ce n'est pas un lien de configuration");
+              setCfgLink("");
+            }}
+          >
+            Ouvrir
+          </button>
+        </div>
+      </section>
+
       <p className="hint center">Wallet · application personnelle · données locales</p>
 
       {spaceOpen && <SpaceEditor space={editSpace} open onClose={() => setSpaceOpen(false)} />}

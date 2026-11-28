@@ -23,7 +23,14 @@ export function TxEditor({ tx, onClose }: { tx: Transaction | null; onClose: () 
   }
   async function remove() {
     if (!t || !confirm("Supprimer cette opération ?")) return;
-    await db.transactions.delete(t.id);
+    await db.transaction("rw", db.transactions, db.loans, async () => {
+      await db.transactions.delete(t.id);
+      // la retenue de ce salaire ne compte plus dans le remboursement du prêt
+      if (t.salary?.loanId) {
+        const loan = await db.loans.get(t.salary.loanId);
+        if (loan) await db.loans.update(loan.id, { payments: loan.payments.filter((p) => p.txId !== t.id) });
+      }
+    });
     toast("Opération supprimée");
     onClose();
   }
@@ -88,7 +95,7 @@ export function TxEditor({ tx, onClose }: { tx: Transaction | null; onClose: () 
         {t.salary && (
           <div className="salary-detail">
             <div className="row between">
-              <span>Salaire officiel</span>
+              <span>Salaire{t.salary.month ? ` de ${t.salary.month}` : ""}</span>
               <b>{money(t.salary.base, t.currency)}</b>
             </div>
             {t.salary.retenue ? (
@@ -99,7 +106,7 @@ export function TxEditor({ tx, onClose }: { tx: Transaction | null; onClose: () 
             ) : null}
             {t.salary.conge ? (
               <div className="row between">
-                <span>Congé</span>
+                <span>Indemnité de congé{t.salary.congeMonth ? ` (salaire de ${t.salary.congeMonth})` : ""}</span>
                 <b className="pos">+{money(t.salary.conge, t.currency)}</b>
               </div>
             ) : null}

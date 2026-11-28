@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { daysBetween, dayHeader, money, monthKey, monthLabel, relativeDay, shiftMonth, todayISO, cls } from "../format";
 import { detectRecurring } from "../smart";
 import { billsToICS, download, payBill, priorityLevel, RECURRENCE_LABEL, requestNotifications, sortByPriority } from "../planning";
@@ -7,7 +7,8 @@ import type { Transaction } from "../types";
 import { Bars, Donut, Progress } from "./charts";
 import { CatBadge, Empty, Icon, Segmented } from "./ui";
 import { db, uid } from "../db";
-import { salaryDue } from "./Income";
+import { salaryDue } from "../salary";
+import { LoansView } from "./Loans";
 
 export function TxRow({ t }: { t: Transaction }) {
   const { catById, spaceById, editTx, spaceId } = useApp();
@@ -74,7 +75,7 @@ export function Home() {
     return (
       <div className="screen">
         <p className="greet">{hour < 18 ? "Bonjour" : "Bonsoir"}{name} 👋</p>
-        {salary && <SalaryCard onOpen={openSalary} />}
+        {salary && <SalaryCard due={salary} onOpen={() => openSalary({ indemnityOnly: salary.indemnityOnly })} />}
         <Empty
           emoji="📸"
           title="Ta première dépense en 3 secondes"
@@ -98,7 +99,7 @@ export function Home() {
     <div className="screen">
       <p className="greet">{hour < 18 ? "Bonjour" : "Bonsoir"}{name} 👋</p>
 
-      {salary && <SalaryCard onOpen={openSalary} />}
+      {salary && <SalaryCard due={salary} onOpen={() => openSalary({ indemnityOnly: salary.indemnityOnly })} />}
 
       <section className="hero">
         <div className="hero-top">
@@ -197,16 +198,23 @@ export function Home() {
   );
 }
 
-function SalaryCard({ onOpen }: { onOpen: () => void }) {
+function SalaryCard({ due, onOpen }: { due: NonNullable<ReturnType<typeof salaryDue>>; onOpen: () => void }) {
   const { settings } = useApp();
   const cfg = settings.salary!;
+  const expected = due.remaining + (due.leave?.advance ?? 0);
+  const leaveMonth = due.leave ? monthLabel(due.leave.month).split(" ")[0] : "";
   return (
-    <button className="salary-card" onClick={onOpen}>
-      <span className="salary-emoji">💼</span>
+    <button className="salary-card" onClick={() => onOpen()}>
+      <span className="salary-emoji">{due.leave ? "🌴" : "💼"}</span>
       <span className="grow">
-        <b>Salaire reçu ?</b>
+        <b>{due.indemnityOnly ? "Indemnité de congé reçue ?" : "Salaire reçu ?"}</b>
         <small>
-          {money(cfg.amount, cfg.currency)} attendu le {cfg.payDay} · retenue, congé ou bonus à préciser
+          {money(expected, cfg.currency)} attendus le {due.payDay}
+          {due.leave
+            ? ` · dont indemnité de congé (salaire de ${leaveMonth})`
+            : due.advanced > 0
+              ? ` · reste du salaire après avance de congé`
+              : " · retenue, congé ou bonus à préciser"}
         </small>
       </span>
       <span className="btn primary small">Confirmer</span>
@@ -325,7 +333,26 @@ export function TransactionsScreen() {
 }
 
 /* ---------------- PLANNING ---------------- */
+const PLAN_TABS: { value: "bills" | "loans"; label: string }[] = [
+  { value: "bills", label: "Échéances" },
+  { value: "loans", label: "Prêts" },
+];
+
 export function PlanningScreen() {
+  const [view, setView] = useState<"bills" | "loans">(() => {
+    try {
+      return (localStorage.getItem("wallet.planView") as "bills" | "loans") || "bills";
+    } catch {
+      return "bills";
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("wallet.planView", view);
+    } catch {
+      /* indisponible */
+    }
+  }, [view]);
   const { scopedBills, txs, settings, editBill, toast, bills } = useScoped();
   const cur = settings.currency;
   const today = todayISO();
@@ -362,6 +389,17 @@ export function PlanningScreen() {
       </section>
     );
 
+  if (view === "loans")
+    return (
+      <div className="screen">
+        <div className="screen-head">
+          <h1>Planning</h1>
+        </div>
+        <Segmented value={view} options={PLAN_TABS} onChange={setView} />
+        <LoansView />
+      </div>
+    );
+
   return (
     <div className="screen">
       <div className="screen-head">
@@ -370,6 +408,7 @@ export function PlanningScreen() {
           <Icon name="plus" size={18} /> Échéance
         </button>
       </div>
+      <Segmented value={view} options={PLAN_TABS} onChange={setView} />
 
       <section className="hero slim">
         <div className="hero-top">
