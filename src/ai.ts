@@ -10,7 +10,7 @@ const Entry = z.object({
   ),
   kind: z.enum(["expense", "income"]),
   amount: z.number().describe("Montant positif, dans la devise indiquée"),
-  currency: z.string().describe("Code ISO 4217, ex. EUR, USD, XOF, MAD"),
+  currency: z.string().describe("Code ISO 4217, ex. EUR, USD, MRU (ouguiya, souvent noté UM), XOF, MAD"),
   date: z.string().describe("YYYY-MM-DD : date de l'opération, ou date d'échéance si upcoming"),
   label: z.string().describe("Libellé court et propre : nom du marchand, du bénéficiaire ou de l'objet (max 40 caractères)"),
   categoryId: z.string().describe("Un id de la liste des catégories"),

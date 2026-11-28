@@ -88,6 +88,7 @@ export function parseQuick(input: string): QuickParse {
   if (/\$|usd|dollar/.test(t)) currency = "USD";
   else if (/£|gbp|livre/.test(t)) currency = "GBP";
   else if (/\bfcfa|xof|cfa\b/.test(t)) currency = "XOF";
+  else if (/\b(mru|ouguiyas?|um)\b/.test(t)) currency = "MRU";
   else if (/\bmad|dirham/.test(t)) currency = "MAD";
   else if (/€|eur/.test(t)) currency = "EUR";
 
@@ -116,7 +117,7 @@ export function parseQuick(input: string): QuickParse {
       .replace(/(?:^|\s)(?:avant |pour )?le \d{1,2}(?:er)?\b/gi, " ")
       .replace(/(?:^|\s)(?:à|a) (?:payer|régler|regler)\b|\bdoi[st] payer\b|(?:^|\s)échéance\b|\bavant\b/gi, " ")
       .replace(/[€$£+]/g, " ")
-      .replace(/\b(eur|euros?|usd|dollars?|fcfa|xof|mad|gbp)\b/gi, " ")
+      .replace(/\b(eur|euros?|usd|dollars?|fcfa|xof|mad|gbp|mru|ouguiyas?|um)\b/gi, " ")
       .replace(/\b(avant[- ]hier|hier|demain|aujourd'hui|le \d{1,2}(er)?|\d{1,2}[/.]\d{1,2}([/.]\d{2,4})?)\b/gi, " ")
       .replace(new RegExp(`\\b(${WEEKDAYS.join("|")})( dernier)?\\b`, "gi"), " ")
       .replace(/\b(pour|de|du|chez|au|a|à)\s*$/i, "")
