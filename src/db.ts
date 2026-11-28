@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { Bill, Category, Settings, Space, Transaction } from "./types";
+import type { Bill, Category, Loan, Settings, Space, Transaction } from "./types";
 import { DEFAULT_CATEGORIES } from "./categories";
 
 class WalletDB extends Dexie {
@@ -8,6 +8,7 @@ class WalletDB extends Dexie {
   transactions!: Table<Transaction, string>;
   bills!: Table<Bill, string>;
   settings!: Table<Settings, string>;
+  loans!: Table<Loan, string>;
 
   constructor() {
     super("wallet");
@@ -18,6 +19,7 @@ class WalletDB extends Dexie {
       bills: "id, spaceId, dueDate, done",
       settings: "id",
     });
+    this.version(2).stores({ loans: "id, createdAt" });
   }
 }
 
@@ -116,6 +118,7 @@ export async function exportAll() {
     categories: await db.categories.toArray(),
     transactions: await db.transactions.toArray(),
     bills: await db.bills.toArray(),
+    loans: await db.loans.toArray(),
     settings: { ...(await getSettings()), keys: {}, apiKey: undefined },
   };
 }
@@ -123,8 +126,9 @@ export async function exportAll() {
 export async function importAll(data: Awaited<ReturnType<typeof exportAll>>) {
   if (data?.app !== "wallet") throw new Error("Fichier non reconnu");
   const current = await getSettings();
-  await db.transaction("rw", [db.spaces, db.categories, db.transactions, db.bills, db.settings], async () => {
-    await Promise.all([db.spaces.clear(), db.categories.clear(), db.transactions.clear(), db.bills.clear()]);
+  await db.transaction("rw", [db.spaces, db.categories, db.transactions, db.bills, db.settings, db.loans], async () => {
+    await Promise.all([db.spaces.clear(), db.categories.clear(), db.transactions.clear(), db.bills.clear(), db.loans.clear()]);
+    await db.loans.bulkPut(data.loans ?? []);
     await db.spaces.bulkPut(data.spaces);
     await db.categories.bulkPut(data.categories);
     await db.transactions.bulkPut(data.transactions);

@@ -1463,3 +1463,96 @@ select.cur {
   flex: none;
   color: var(--good);
 }
+
+/* ---------- Congé, prêts ---------- */
+.chip-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chip {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  border: 1.5px solid transparent;
+}
+.chip.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.subcard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.subcard input,
+.subcard select {
+  background: var(--surface);
+}
+.link.left {
+  align-self: flex-start;
+}
+.loan-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  color: var(--ink-3);
+}
+.loan-head .tx-main {
+  color: var(--ink);
+}
+.loan-remaining {
+  font-family: var(--display);
+  font-size: 24px;
+  font-weight: 500;
+}
+.loan-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.loan-stats small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.loan-stats b {
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.salary-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.salary-row:last-child {
+  border-bottom: 0;
+}
+.pay-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pay-line:last-child {
+  border-bottom: 0;
+}
+.config-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

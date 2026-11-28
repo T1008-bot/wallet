@@ -1,46 +1,43 @@
 import { useState } from "react";
 import { db, learnCategory, uid, updateSettings } from "../db";
-import { cls, money, monthKey, monthLabel, todayISO } from "../format";
+import { cls, money, monthKey, monthLabel, parseISO, shiftMonth, todayISO } from "../format";
+import {
+  advancedFor,
+  fullyAdvanced,
+  nextMonth,
+  plannedLeaveWith,
+  remainingFor,
+  salaryLoans,
+  salaryRecorded,
+} from "../salary";
 import { ALL, useApp } from "../store";
-import type { Settings, Transaction } from "../types";
-import { AmountInput, CategoryPicker, Icon, Sheet } from "./ui";
+import { AmountInput, CategoryPicker, Icon, Segmented, Sheet } from "./ui";
 
-/* ---------- Salaire : logique ---------- */
-
-/** Le salaire du mois a-t-il déjà été enregistré ? */
-export const salaryRecorded = (txs: Transaction[], month: string) => txs.some((t) => t.salary?.month === month);
-
-/**
- * Le bouton « Salaire reçu » apparaît à partir de 2 jours avant le jour de paie
- * et reste jusqu'à l'enregistrement (ou la fin du mois).
- */
-export function salaryDue(settings: Settings, txs: Transaction[], today = todayISO()) {
-  const cfg = settings.salary;
-  if (!cfg?.amount) return null;
-  const month = monthKey(today);
-  if (salaryRecorded(txs, month)) return null;
-  const [y, m] = month.split("-").map(Number);
-  const lastDay = new Date(y, m, 0).getDate();
-  const payDay = Math.min(cfg.payDay, lastDay);
-  const day = +today.slice(8, 10);
-  if (day < payDay - 2) return null;
-  return { month, payDay };
-}
+const mName = (m: string) => monthLabel(m).split(" ")[0];
 
 /* ---------- Fenêtre « Salaire reçu » ---------- */
 
 type Extra = { on: boolean; amount: number };
 
-export function SalarySheet({ onClose, month: monthProp }: { onClose: () => void; month?: string }) {
-  const { settings, spaces, spaceId, toast } = useApp();
+/**
+ * `indemnityOnly` : enregistre seulement une indemnité de congé (quand le salaire du mois est déjà saisi).
+ */
+export function SalarySheet({ onClose, indemnityOnly = false }: { onClose: () => void; indemnityOnly?: boolean }) {
+  const { settings, spaces, spaceId, transactions, loans, toast } = useApp();
   const cfg = settings.salary;
-  const month = monthProp ?? monthKey(todayISO());
+  const month = monthKey(todayISO());
   const currency = cfg?.currency ?? settings.currency;
+  const official = cfg?.amount ?? 0;
+  const advanced = advancedFor(transactions, month);
+  const plan = plannedLeaveWith(settings, transactions, month) ?? (indemnityOnly ? settings.leavePlan : undefined);
+  const sLoans = salaryLoans(loans);
 
-  const [base, setBase] = useState(cfg?.amount ?? 0);
-  const [retenue, setRetenue] = useState<Extra>({ on: false, amount: 0 });
-  const [retenueNote, setRetenueNote] = useState("Échéance de prêt");
-  const [conge, setConge] = useState<Extra>({ on: false, amount: 0 });
+  const [base, setBase] = useState(indemnityOnly ? 0 : remainingFor(settings, transactions, month));
+  const [retenue, setRetenue] = useState<Extra>({ on: false, amount: sLoans[0]?.installment ?? 0 });
+  const [loanId, setLoanId] = useState(sLoans[0]?.id ?? "");
+  const [retenueNote, setRetenueNote] = useState(sLoans[0]?.name ?? "Prêt EPS");
+  const [conge, setConge] = useState<Extra>({ on: !!plan, amount: plan?.advance ?? official });
+  const [congeMonth, setCongeMonth] = useState(plan?.month ?? nextMonth(month));
   const [bonus, setBonus] = useState<Extra>({ on: false, amount: 0 });
   const [note, setNote] = useState("");
   const [date, setDate] = useState(todayISO());
@@ -50,36 +47,52 @@ export function SalarySheet({ onClose, month: monthProp }: { onClose: () => void
   const missing = [retenue, conge, bonus].some((x) => x.on && !(x.amount > 0));
 
   async function save() {
-    if (!(base > 0)) return toast("Indique le salaire officiel");
+    if (!indemnityOnly && !(base >= 0)) return toast("Indique le salaire");
+    if (indemnityOnly && !conge.on) return toast("Indique l'indemnité de congé");
     if (missing) return toast("Indique le montant de chaque case cochée");
     if (net <= 0) return toast("Le montant reçu doit être positif");
-    const parts = [`Salaire officiel ${money(base, currency)}`];
+    const parts: string[] = [];
+    if (!indemnityOnly) parts.push(`Salaire ${mName(month)} ${money(base, currency)}`);
     if (retenue.on) parts.push(`${retenueNote || "Retenue"} −${money(retenue.amount, currency)}`);
-    if (conge.on) parts.push(`Congé +${money(conge.amount, currency)}`);
+    if (conge.on) parts.push(`Indemnité de congé (salaire de ${mName(congeMonth)}) +${money(conge.amount, currency)}`);
     if (bonus.on) parts.push(`Bonus +${money(bonus.amount, currency)}`);
     if (note.trim()) parts.push(note.trim());
-    await db.transactions.add({
-      id: uid(),
-      spaceId: space,
-      kind: "income",
-      amount: net,
-      currency,
-      date,
-      label: `Salaire ${monthLabel(month).split(" ")[0]}`,
-      categoryId: "salary",
-      note: parts.join(" · "),
-      method: "virement",
-      source: "manual",
-      salary: {
-        month,
-        base,
-        ...(retenue.on ? { retenue: retenue.amount, retenueNote: retenueNote || undefined } : {}),
-        ...(conge.on ? { conge: conge.amount } : {}),
-        ...(bonus.on ? { bonus: bonus.amount } : {}),
-      },
-      createdAt: Date.now(),
+    const txId = uid();
+    const label = indemnityOnly
+      ? `Indemnité de congé ${mName(congeMonth)}`
+      : `Salaire ${mName(month)}${conge.on ? ` + congé ${mName(congeMonth)}` : ""}`;
+    await db.transaction("rw", db.transactions, db.loans, async () => {
+      await db.transactions.add({
+        id: txId,
+        spaceId: space,
+        kind: "income",
+        amount: net,
+        currency,
+        date,
+        label,
+        categoryId: "salary",
+        note: parts.join(" · "),
+        method: "virement",
+        source: "manual",
+        salary: {
+          ...(indemnityOnly ? {} : { month }),
+          base: indemnityOnly ? 0 : base,
+          ...(retenue.on ? { retenue: retenue.amount, retenueNote: retenueNote || undefined, loanId: loanId || undefined } : {}),
+          ...(conge.on ? { conge: conge.amount, congeMonth } : {}),
+          ...(bonus.on ? { bonus: bonus.amount } : {}),
+        },
+        createdAt: Date.now(),
+      });
+      // la retenue rembourse le prêt choisi
+      if (retenue.on && loanId) {
+        const loan = await db.loans.get(loanId);
+        if (loan)
+          await db.loans.update(loanId, {
+            payments: [...loan.payments, { id: uid(), date, amount: retenue.amount, txId, note: `Retenue sur salaire de ${mName(month)}` }],
+          });
+      }
     });
-    toast(`✓ Salaire reçu · ${money(net, currency)}`);
+    toast(`✓ ${label} · ${money(net, currency)}`);
     onClose();
   }
 
@@ -93,7 +106,7 @@ export function SalarySheet({ onClose, month: monthProp }: { onClose: () => void
         <>
           <div className="amount-input small">
             <span className="sign">{sign}</span>
-            <AmountInput value={x.amount} onChange={(amount) => set({ ...x, amount })} autoFocus />
+            <AmountInput value={x.amount} onChange={(amount) => set({ ...x, amount })} />
             <span className="cur">{currency}</span>
           </div>
           {extra}
@@ -102,32 +115,105 @@ export function SalarySheet({ onClose, month: monthProp }: { onClose: () => void
     </div>
   );
 
+  const monthOptions = [1, 2, 3].map((i) => shiftMonth(month, i));
+
   return (
     <Sheet
       open
       onClose={onClose}
-      title={`Salaire de ${monthLabel(month).split(" ")[0]}`}
+      title={indemnityOnly ? "Indemnité de congé" : `Salaire de ${mName(month)}`}
       footer={
         <button className="btn primary block" onClick={save} disabled={missing}>
-          <Icon name="check" size={20} /> Salaire reçu · {money(Math.max(0, net), currency)}
+          <Icon name="check" size={20} /> {indemnityOnly ? "Indemnité reçue" : "Salaire reçu"} · {money(Math.max(0, net), currency)}
         </button>
       }
     >
       <div className="draft flat">
-        <div className="field">
-          <span>Salaire officiel</span>
-          <div className="amount-input small">
-            <AmountInput value={base} onChange={setBase} />
-            <span className="cur">{currency}</span>
+        {!indemnityOnly && (
+          <div className="field">
+            <span>Salaire de {mName(month)} à recevoir</span>
+            <div className="amount-input small">
+              <AmountInput value={base} onChange={setBase} />
+              <span className="cur">{currency}</span>
+            </div>
+            {advanced > 0 && (
+              <p className="hint ok">
+                {money(advanced, currency)} déjà reçus en indemnité de congé → reste {money(Math.max(0, official - advanced), currency)} sur{" "}
+                {money(official, currency)}.
+              </p>
+            )}
           </div>
-        </div>
+        )}
 
-        <p className="hint">Coche seulement ce qui s'applique ce mois-ci, puis indique le montant.</p>
-        {line("Retenue (prêt, avance…)", retenue, setRetenue, "−", (
-          <input value={retenueNote} onChange={(e) => setRetenueNote(e.target.value)} placeholder="Motif de la retenue" />
-        ))}
-        {line("Congé", conge, setConge, "+")}
-        {line("Bonus / prime", bonus, setBonus, "+")}
+        <p className="hint">Coche seulement ce qui s'applique, puis indique le montant.</p>
+
+        {!indemnityOnly &&
+          line(
+            "Retenue (prêt)",
+            retenue,
+            setRetenue,
+            "−",
+            sLoans.length > 0 ? (
+              <select
+                value={loanId}
+                onChange={(e) => {
+                  const l = sLoans.find((x) => x.id === e.target.value);
+                  setLoanId(e.target.value);
+                  if (l) {
+                    setRetenueNote(l.name);
+                    setRetenue((r) => ({ ...r, amount: l.installment }));
+                  }
+                }}
+              >
+                {sLoans.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+                <option value="">Autre retenue (sans prêt suivi)</option>
+              </select>
+            ) : (
+              <input value={retenueNote} onChange={(e) => setRetenueNote(e.target.value)} placeholder="Motif de la retenue" />
+            ),
+          )}
+
+        {line(
+          "Congé — indemnité (avance de salaire)",
+          conge,
+          setConge,
+          "+",
+          <>
+            <div className="chip-row">
+              <button type="button" className={cls("chip", conge.amount === official && "on")} onClick={() => setConge({ ...conge, amount: official })}>
+                Salaire entier
+              </button>
+              <button
+                type="button"
+                className={cls("chip", conge.amount === official / 2 && "on")}
+                onClick={() => setConge({ ...conge, amount: official / 2 })}
+              >
+                ½ salaire (15 jours)
+              </button>
+            </div>
+            <label className="field">
+              <span>Avance le salaire de</span>
+              <select value={congeMonth} onChange={(e) => setCongeMonth(e.target.value)}>
+                {monthOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {monthLabel(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="hint">
+              {conge.amount >= official
+                ? `Pas de salaire à recevoir en ${mName(congeMonth)} : il est versé maintenant.`
+                : `En ${mName(congeMonth)}, il restera ${money(Math.max(0, official - conge.amount), currency)} à recevoir (jours travaillés).`}
+            </p>
+          </>,
+        )}
+
+        {!indemnityOnly && line("Bonus / prime", bonus, setBonus, "+")}
 
         <div className="salary-net">
           <span>Montant reçu</span>
@@ -252,7 +338,8 @@ export function IncomeSheet({ onClose, onSalary }: { onClose: () => void; onSala
   );
 }
 
-/* ---------- Réglages : salaire officiel ---------- */
+
+/* ---------- Réglages : salaire officiel + congé prévu ---------- */
 
 export function SalarySettings() {
   const { settings, spaces, toast } = useApp();
@@ -272,7 +359,7 @@ export function SalarySettings() {
       <h3>💼 Salaire</h3>
       <p className="muted small">
         Autour du jour de paie, un bouton « Salaire reçu » apparaît sur l'accueil : tu confirmes en un geste, en indiquant si besoin une
-        retenue (prêt), un congé ou un bonus.
+        retenue (prêt), une indemnité de congé ou un bonus.
       </p>
       <div className="field">
         <span>Salaire officiel</span>
@@ -314,6 +401,119 @@ export function SalarySettings() {
         </button>
         {cfg?.amount ? <span className="pill good">{money(cfg.amount, cfg.currency)} · le {cfg.payDay}</span> : null}
       </div>
+
+      {cfg?.amount ? <LeavePlanEditor /> : null}
     </section>
   );
 }
+
+function LeavePlanEditor() {
+    const { settings, transactions, toast, openSalary } = useApp();
+    const cfg = settings.salary;
+    const plan = settings.leavePlan;
+    const official = cfg!.amount;
+    const cur = cfg!.currency;
+    const [open, setOpen] = useState(!!plan);
+    const [start, setStart] = useState(plan?.start ?? "");
+    const [part, setPart] = useState<"full" | "half" | "other">(
+      !plan || plan.advance === official ? "full" : plan.advance === official / 2 ? "half" : "other",
+    );
+    const [other, setOther] = useState(plan?.advance ?? official);
+    const leaveMonth = start ? monthKey(start) : "";
+    const [paidWith, setPaidWith] = useState(plan?.paidWith ?? "");
+    const pw = paidWith || (leaveMonth ? shiftMonth(leaveMonth, -1) : "");
+    const advance = part === "full" ? official : part === "half" ? official / 2 : other;
+    const received = plan ? advancedFor(transactions, plan.month) : 0;
+    const salaryOfPaidWithDone = plan ? salaryRecorded(transactions, plan.paidWith) : false;
+
+    async function savePlan() {
+      if (!start) return toast("Indique la date de départ en congé");
+      await updateSettings({ leavePlan: { start, month: leaveMonth, advance, paidWith: pw } });
+      toast(`✓ Congé prévu : salaire de ${mName(leaveMonth)} versé avec celui de ${mName(pw)}`);
+    }
+
+    if (!open)
+      return (
+        <button className="link left" onClick={() => setOpen(true)}>
+          + Prévoir un congé
+        </button>
+      );
+
+    return (
+      <div className="subcard">
+        <div className="row between">
+          <b>🌴 Congé prévu</b>
+          {plan && (
+            <button
+              className="link"
+              onClick={async () => {
+                await updateSettings({ leavePlan: undefined });
+                setOpen(false);
+              }}
+            >
+              Retirer
+            </button>
+          )}
+        </div>
+        <label className="field">
+          <span>Départ en congé le</span>
+          <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        </label>
+        <div className="field">
+          <span>Indemnité (avance du salaire de {leaveMonth ? mName(leaveMonth) : "…"})</span>
+          <Segmented
+            value={part}
+            options={[
+              { value: "full", label: "Salaire entier" },
+              { value: "half", label: "½ (15 j)" },
+              { value: "other", label: "Autre" },
+            ]}
+            onChange={setPart}
+          />
+          {part === "other" && (
+            <div className="amount-input small">
+              <AmountInput value={other} onChange={setOther} />
+              <span className="cur">{cur}</span>
+            </div>
+          )}
+        </div>
+        {leaveMonth && (
+          <label className="field">
+            <span>Versée avec le salaire de</span>
+            <select value={pw} onChange={(e) => setPaidWith(e.target.value)}>
+              {[shiftMonth(leaveMonth, -1), leaveMonth].map((m) => (
+                <option key={m} value={m}>
+                  {monthLabel(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {leaveMonth && (
+          <p className="hint">
+            {mName(pw)} : {money(official + advance, cur)} attendus ({money(official, cur)} + {money(advance, cur)} d'indemnité).{" "}
+            {advance >= official
+              ? `${mName(leaveMonth)} : rien à recevoir.`
+              : `${mName(leaveMonth)} : reste ${money(official - advance, cur)} en fin de mois.`}
+          </p>
+        )}
+        {plan && received > 0 && <p className="hint ok">✓ Indemnité reçue : {money(received, cur)}</p>}
+        <div className="row gap wrap">
+          <button className="btn soft small" onClick={savePlan}>
+            Enregistrer le congé
+          </button>
+          {plan && received === 0 && salaryOfPaidWithDone && (
+            <button className="btn soft small" onClick={() => openSalary({ indemnityOnly: true })}>
+              Indemnité reçue séparément
+            </button>
+          )}
+        </div>
+        {plan && fullyAdvanced(settings, transactions, plan.month) && (
+          <p className="small muted">Le bouton « Salaire reçu » n'apparaîtra pas en {mName(plan.month)} : ce salaire est déjà versé.</p>
+        )}
+        {plan && parseISO(plan.start) < new Date() && received === 0 && (
+          <p className="hint warn">La date de congé est passée et l'indemnité n'a pas été enregistrée.</p>
+        )}
+      </div>
+    );
+  }

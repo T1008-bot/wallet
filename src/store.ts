@@ -1,7 +1,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { createContext, useContext, useMemo } from "react";
 import { db, DEFAULT_SETTINGS, normalizeSettings } from "./db";
-import type { Bill, Category, Settings, Space, Transaction } from "./types";
+import type { Bill, Category, Loan, Settings, Space, Transaction } from "./types";
 
 export const ALL = "__all__";
 
@@ -14,9 +14,10 @@ export function useData() {
     [] as Transaction[],
   );
   const bills = useLiveQuery(() => db.bills.orderBy("dueDate").toArray(), [], [] as Bill[]);
+  const loans = useLiveQuery(() => db.loans.orderBy("createdAt").toArray(), [], [] as Loan[]);
   const raw = useLiveQuery(() => db.settings.get("settings"), [], DEFAULT_SETTINGS);
   const settings = useMemo(() => normalizeSettings(raw ?? DEFAULT_SETTINGS), [raw]);
-  return { spaces, categories, transactions, bills, settings };
+  return { spaces, categories, transactions, bills, settings, loans };
 }
 
 export type Data = ReturnType<typeof useData>;
@@ -30,7 +31,7 @@ export interface AppCtx extends Data {
   editTx: (t: Transaction) => void;
   editBill: (b?: Bill) => void;
   openIncome: () => void;
-  openSalary: () => void;
+  openSalary: (opts?: { indemnityOnly?: boolean }) => void;
   toast: (msg: string) => void;
   go: (tab: Tab) => void;
 }

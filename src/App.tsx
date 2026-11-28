@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AiPanel } from "./components/AiPanel";
 import { BillEditor, SpaceEditor, TxEditor } from "./components/Editors";
+import { ConfigLink } from "./components/ConfigLink";
 import { IncomeSheet, SalarySheet } from "./components/Income";
 import { PullToRefresh } from "./components/PullToRefresh";
 import { QuickAdd } from "./components/QuickAdd";
@@ -27,7 +28,7 @@ export default function App() {
   const [bill, setBill] = useState<{ open: boolean; bill?: Bill }>({ open: false });
   const [newSpace, setNewSpace] = useState(false);
   const [incomeOpen, setIncomeOpen] = useState(false);
-  const [salaryOpen, setSalaryOpen] = useState(false);
+  const [salaryOpen, setSalaryOpen] = useState<false | { indemnityOnly?: boolean }>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimer = useRef<number>(0);
 
@@ -89,7 +90,7 @@ export default function App() {
       editTx: setTx,
       editBill: (b?: Bill) => setBill({ open: true, bill: b }),
       openIncome: () => setIncomeOpen(true),
-      openSalary: () => setSalaryOpen(true),
+      openSalary: (opts?: { indemnityOnly?: boolean }) => setSalaryOpen(opts ?? {}),
       toast,
       go: setTab,
     }),
@@ -157,11 +158,12 @@ export default function App() {
             onClose={() => setIncomeOpen(false)}
             onSalary={() => {
               setIncomeOpen(false);
-              setSalaryOpen(true);
+              setSalaryOpen({});
             }}
           />
         )}
-        {salaryOpen && <SalarySheet onClose={() => setSalaryOpen(false)} />}
+        {salaryOpen && <SalarySheet indemnityOnly={salaryOpen.indemnityOnly} onClose={() => setSalaryOpen(false)} />}
+        <ConfigLink />
         {toastMsg && <div className="toast">{toastMsg}</div>}
       </div>
     </Ctx.Provider>
