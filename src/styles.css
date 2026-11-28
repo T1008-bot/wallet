@@ -1375,3 +1375,91 @@ body {
 .ai-chip svg {
   color: var(--gold);
 }
+
+/* ---------- Salaire & recettes ---------- */
+.salary-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 14px 14px 16px;
+  border-radius: var(--radius);
+  background: var(--good-soft);
+  border: 1px solid color-mix(in srgb, var(--good) 30%, transparent);
+  text-align: left;
+}
+.salary-card b {
+  display: block;
+}
+.salary-card small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.salary-emoji {
+  font-size: 26px;
+}
+.salary-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.salary-opt.on {
+  box-shadow: var(--shadow), 0 0 0 1.5px var(--accent);
+}
+.salary-net {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--bg);
+}
+.salary-net b {
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 500;
+}
+.amount-input .sign {
+  font-family: var(--display);
+  font-size: 26px;
+  color: var(--ink-2);
+}
+.amount-input .sign.pos {
+  color: var(--good);
+  font-size: 36px;
+}
+select.cur {
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.salary-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--good-soft);
+  color: var(--good);
+  font-weight: 600;
+  font-size: 14.5px;
+}
+.salary-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 14px;
+}
+.income-btn {
+  flex: none;
+  color: var(--good);
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { db, learnCategory, uid } from "../db";
-import { todayISO } from "../format";
+import { money, todayISO } from "../format";
 import { PALETTE, SPACE_EMOJIS } from "../categories";
 import { useApp } from "../store";
 import type { Bill, Recurrence, Space, Transaction } from "../types";
@@ -85,6 +85,32 @@ export function TxEditor({ tx, onClose }: { tx: Transaction | null; onClose: () 
           <span>Note</span>
           <input value={t.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} placeholder="Optionnel" />
         </label>
+        {t.salary && (
+          <div className="salary-detail">
+            <div className="row between">
+              <span>Salaire officiel</span>
+              <b>{money(t.salary.base, t.currency)}</b>
+            </div>
+            {t.salary.retenue ? (
+              <div className="row between">
+                <span>{t.salary.retenueNote || "Retenue"}</span>
+                <b className="bad">−{money(t.salary.retenue, t.currency)}</b>
+              </div>
+            ) : null}
+            {t.salary.conge ? (
+              <div className="row between">
+                <span>Congé</span>
+                <b className="pos">+{money(t.salary.conge, t.currency)}</b>
+              </div>
+            ) : null}
+            {t.salary.bonus ? (
+              <div className="row between">
+                <span>Bonus</span>
+                <b className="pos">+{money(t.salary.bonus, t.currency)}</b>
+              </div>
+            ) : null}
+          </div>
+        )}
         {t.voiceNote && <p className="hint">🎙️ « {t.voiceNote} »</p>}
         {t.receipt && <img className="receipt" src={t.receipt} alt="Justificatif" />}
       </div>

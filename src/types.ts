@@ -42,7 +42,29 @@ export interface Transaction {
   source: "manual" | "quick" | "ai";
   confidence?: number;
   billId?: string;
+  /** détail d'un salaire encaissé */
+  salary?: SalaryDetail;
   createdAt: number;
+}
+
+export interface SalaryDetail {
+  month: string; // YYYY-MM concerné
+  base: number; // salaire officiel
+  /** retenue (ex. échéance de prêt prélevée sur le salaire) — absent = pas de retenue */
+  retenue?: number;
+  retenueNote?: string;
+  /** indemnité / paiement de congé — absent = pas de congé */
+  conge?: number;
+  /** prime / bonus — absent = pas de bonus */
+  bonus?: number;
+}
+
+export interface SalaryConfig {
+  amount: number;
+  currency: string;
+  /** jour habituel du virement (1–31) */
+  payDay: number;
+  spaceId: string;
 }
 
 export type Recurrence = "none" | "weekly" | "monthly" | "quarterly" | "yearly";
@@ -86,6 +108,8 @@ export interface Settings {
   currency: string;
   userName?: string;
   notifications: boolean;
+  /** salaire officiel (optionnel) */
+  salary?: SalaryConfig;
   /** mémoire libellé → catégorie apprise des corrections */
   learned: Record<string, string>;
 }

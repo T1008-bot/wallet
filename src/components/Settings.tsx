@@ -4,6 +4,7 @@ import { download, requestNotifications } from "../planning";
 import { useApp } from "../store";
 import type { Category, Space } from "../types";
 import { AiSettings } from "./AiSettings";
+import { SalarySettings } from "./Income";
 import { SpaceEditor } from "./Editors";
 import { Icon } from "./ui";
 import { PALETTE } from "../categories";
@@ -40,6 +41,8 @@ export function SettingsScreen() {
           </select>
         </label>
       </section>
+
+      <SalarySettings />
 
       <AiSettings />
 

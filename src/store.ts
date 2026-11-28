@@ -29,6 +29,8 @@ export interface AppCtx extends Data {
   openQuickAdd: (prefill?: string) => void;
   editTx: (t: Transaction) => void;
   editBill: (b?: Bill) => void;
+  openIncome: () => void;
+  openSalary: () => void;
   toast: (msg: string) => void;
   go: (tab: Tab) => void;
 }
