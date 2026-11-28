@@ -2,11 +2,12 @@ import { useState } from "react";
 import { analyzeSpending, friendlyError, type InsightsResult } from "../ai";
 import { daysBetween, monthKey, shiftMonth, todayISO, cls } from "../format";
 import { ALL, byCategory, inSpace, totals, useApp } from "../store";
-import { Icon } from "./ui";
+import { Icon, Sheet } from "./ui";
 import { aiReady } from "../providers";
 
 export function AiPanel() {
-  const { transactions, bills, settings, spaceId, spaceById, catById, go } = useApp();
+  const { transactions, bills, settings, spaceId, spaceById, catById } = useApp();
+  const [open, setOpen] = useState(false);
   const [res, setRes] = useState<InsightsResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -63,32 +64,32 @@ export function AiPanel() {
 
   const billById = new Map(bills.map((b) => [b.id, b]));
 
+  // L'IA se configure dans Réglages : ici, rien n'apparaît tant qu'elle n'est pas active.
+  if (!aiReady(settings)) return null;
+
   return (
-    <section className="card ai-card">
-      <div className="card-head">
-        <h3>
-          <Icon name="sparkles" size={18} /> Conseiller
-        </h3>
-        {res && (
-          <button className="link" onClick={run} disabled={loading}>
-            Actualiser
-          </button>
-        )}
-      </div>
-      {!res && !loading && (
-        <>
-          <p className="muted">Une lecture de tes chiffres : tendances, dérapages, échéances à prioriser et pistes d'économie.</p>
-          {aiReady(settings) ? (
-            <button className="btn primary small" onClick={run}>
-              <Icon name="sparkles" size={16} /> Analyser mes dépenses
+    <>
+      <button
+        className="ai-chip"
+        onClick={() => {
+          setOpen(true);
+          if (!res && !loading) run();
+        }}
+      >
+        <Icon name="sparkles" size={16} /> Conseils de l'IA
+      </button>
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Conseils"
+        footer={
+          !loading && (
+            <button className="btn soft block" onClick={run}>
+              <Icon name="sparkles" size={18} /> Actualiser l'analyse
             </button>
-          ) : (
-            <button className="btn soft small" onClick={() => go("settings")}>
-              Configurer l'IA
-            </button>
-          )}
-        </>
-      )}
+          )
+        }
+      >
       {loading && (
         <div className="thinking small">
           <div className="thinking-orb" />
@@ -124,6 +125,7 @@ export function AiPanel() {
           )}
         </div>
       )}
-    </section>
+      </Sheet>
+    </>
   );
 }

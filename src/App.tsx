@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AiPanel } from "./components/AiPanel";
 import { BillEditor, SpaceEditor, TxEditor } from "./components/Editors";
+import { PullToRefresh } from "./components/PullToRefresh";
 import { QuickAdd } from "./components/QuickAdd";
 import { Home, InsightsScreen, PlanningScreen, TransactionsScreen } from "./components/Screens";
 import { SettingsScreen } from "./components/Settings";
@@ -118,6 +119,7 @@ export default function App() {
           </button>
         </header>
 
+        <PullToRefresh />
         <main>
           {tab === "home" && <Home />}
           {tab === "list" && <TransactionsScreen />}
